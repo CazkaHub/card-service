@@ -46,7 +46,7 @@ public class RegisterCardUseCase {
             }
 
             Instant now = clock.instant();
-            // New cards start at 0 Rp; demo balances are seeded manually via DB per PRD
+            // New cards always start at 0 Rp; CAZKA has no balance seeder or top-up flow.
             Card newCard =
                     new Card(
                             UUID.randomUUID(),

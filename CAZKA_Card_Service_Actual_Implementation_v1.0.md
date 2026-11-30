@@ -55,7 +55,7 @@ audience:
 
 - Seluruh nilai uang berupa **integer Rupiah (`BIGINT` / `long`)**, tanpa `float`/`double`.
 - `API-CRD-03` (top-up), `TOPUP`, dan `REFUND` **tidak diimplementasikan** (berstatus DROPPED/OUT OF SCOPE).
-- Kartu baru selalu dimulai dengan saldo `0` dan status `ACTIVE`; saldo demo diisi manual melalui template [002__seed_demo_card_balance_template.sql](src/main/resources/db/manual/002__seed_demo_card_balance_template.sql).
+- Kartu baru selalu dimulai dengan saldo `0` dan status `ACTIVE`; tidak ada seed saldo demo, top-up, atau refund.
 
 ---
 

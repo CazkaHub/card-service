@@ -24,7 +24,7 @@ Konfigurasi dikelola melalui `infrastructure` (Spring Cloud Config Server):
 
 Card Service menggunakan PostgreSQL 18 database tunggal `cazka` dengan `spring.jpa.hibernate.ddl-auto: validate` (tanpa Flyway/Liquibase):
 - Schema: `src/main/resources/db/manual/001__create_cards_and_wallet_transactions.sql`
-- Template seed saldo demo: `src/main/resources/db/manual/002__seed_demo_card_balance_template.sql`
+  - Kartu baru selalu dibuat dengan saldo `0` Rupiah; tidak ada seed saldo demo.
 - Log eksekusi: `src/main/resources/db/manual/MANUAL_MIGRATION_LOG.md`
 
 ## 4. Build, Format & Test

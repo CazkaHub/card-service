@@ -34,8 +34,8 @@ audience:
 2. Card Service adalah pemilik logis tabel `cards` dan `wallet_transactions` dalam satu PostgreSQL database `cazka`. Kepemilikan logis tidak memberi service lain hak mengakses tabel tersebut secara langsung.
 3. Pertahankan API ID, method, path, role, error code, dan response envelope yang ada. Perbedaan field lama dengan standar integer Rupiah wajib dicatat sebagai reconciliation.
 4. `API-CRD-03` top-up adalah DROPPED dan tidak boleh dibuat atau diaktifkan kembali. `TOPUP` dan `REFUND` bukan tipe transaksi aktif pada prototype.
-5. Saldo demo diinisialisasi melalui manual database insert sesuai keputusan proyek. Jangan menambahkan proses top-up atau mutasi saldo melalui dashboard/API.
-6. Semantik field `initialBalance` pada `API-CRD-02` masih bertentangan dengan keputusan seed manual dan harus direkonsiliasi pada API Schema sebelum implementasi kontrak registration dinyatakan final.
+5. Kartu baru selalu dimulai dengan saldo `0`. Seed development tidak mengkredit saldo; jangan menambahkan proses top-up atau mutasi saldo melalui dashboard/API.
+6. `API-CRD-02` hanya menerima `uidHash`; `initialBalance` tidak tersedia.
 7. INT-CRD-01 hanya memvalidasi kartu untuk Tap In; INT-CRD-02 melakukan debit pembayaran Tap Out secara atomik dan idempotent. Card Service tidak menyelesaikan charging session.
 8. Seluruh nominal uang menggunakan integer Rupiah (`BIGINT` di database). Hindari `float` dan `double` untuk nilai uang.
 9. Semua Java request/response DTO wajib berupa Java class biasa, bukan `record`. Jangan mengekspos JPA Entity sebagai response.
@@ -108,7 +108,7 @@ Card Service bertanggung jawab atas registrasi dan pembacaan kartu RFID, status 
 
 Card Service merupakan sumber kebenaran untuk data kartu dan saldo kartu. Satu database PostgreSQL `cazka` digunakan bersama service lain, tetapi hanya Card Service yang menjadi logical owner tabel `cards` dan `wallet_transactions`.
 
-Card Service tidak menjadi payment gateway. Saldo merupakan saldo simulasi untuk prototype dan disediakan melalui proses seed database manual. Pelanggan tidak memiliki aplikasi mobile untuk melakukan top-up.
+Card Service tidak menjadi payment gateway. Kartu baru memiliki saldo simulasi awal `0` Rupiah dan pelanggan tidak memiliki aplikasi mobile untuk melakukan top-up.
 
 ## 3.1 Tujuan Service
 
@@ -165,7 +165,7 @@ Card Service tidak menjadi payment gateway. Saldo merupakan saldo simulasi untuk
 | Tarif dan total bill | Billing Service | Card menerima amount hasil kalkulasi; tidak menghitung ulang biaya. |
 | RFID reader, ESP32, MQTT | `cazka-esp32`, Telemetry/Core | Card tidak membuka koneksi langsung ke AWS IoT Core. |
 | Analytics | Analytics Service | Card menyediakan data saldo/ledger melalui kontrak resmi; tidak menyimpan agregasi analytics. |
-| Saldo demo | Prosedur seed database manual | Tidak membuat transaksi TOPUP atau endpoint penambahan saldo. |
+| Saldo kartu | Card Service | Kartu baru selalu dimulai pada `0` Rupiah; tidak ada proses kredit saldo, TOPUP, atau endpoint penambahan saldo. |
 
 ## 4.3 Data Ownership
 
@@ -432,7 +432,7 @@ Catatan:
 
 | ID | Method/path | Status | Alasan |
 |---|---|---|---|
-| `API-CRD-03` | `POST /api/v1/cards/{cardId}/topup` | DROPPED | CAZKA tidak menyediakan fitur top-up. Saldo demo disiapkan dengan manual DB insert. |
+| `API-CRD-03` | `POST /api/v1/cards/{cardId}/topup` | DROPPED | CAZKA tidak menyediakan fitur top-up atau kredit saldo. |
 
 ---
 
@@ -452,7 +452,7 @@ Catatan:
 | CRD-BR-010 | Idempotency | Satu idempotency key hanya memproses satu payment attempt; replay tidak boleh membuat debit baru. |
 | CRD-BR-011 | Integer Rupiah | Saldo dan amount disimpan/ditransmisikan sebagai integer Rupiah; tidak menggunakan pecahan Rupiah. |
 | CRD-BR-012 | One database | Tabel Card berada di database tunggal `cazka`, tetapi hanya Card Service menjadi logical owner. |
-| CRD-BR-013 | No top-up | TOPUP tidak aktif. Saldo awal demo dibuat secara manual di database. |
+| CRD-BR-013 | No top-up | TOPUP tidak aktif. Kartu baru selalu dibuat dengan saldo awal `0`. |
 | CRD-BR-014 | No automatic refund | REFUND dan automatic refund bukan fitur prototype. |
 | CRD-BR-015 | Card not session owner | Kepemilikan session divalidasi Core/Session. Card Service menerima `cardId` dan `sessionId` dari Core; tidak membaca Session table langsung. |
 
@@ -471,13 +471,12 @@ Catatan:
 - Setelah pengguna memperoleh saldo melalui proses di luar CAZKA, pengguna dapat mencoba Tap Out lagi. Percobaan charge baru perlu idempotency key baru; retry teknis dari request yang sama tetap menggunakan key yang sama.
 - Detail pembuatan idempotency key pada Core dan penanganan retry setelah failed attempt harus selaras dengan General/API/MQTT contract.
 
-## 8.3 Balance Seeding
+## 8.3 Initial Balance
 
 - Tidak ada fitur dashboard/API untuk top-up atau initial balance mutation.
-- Untuk demo, saldo awal kartu dibuat melalui manual SQL insert/update yang direview dan dicatat.
-- Operasi seed harus menjaga `balance_rp >= 0`.
-- Seed saldo bukan `wallet_transactions.TOPUP`, sebab TOPUP tidak aktif dalam prototype.
-- Akses database untuk seed hanya oleh personel berwenang dan tidak boleh menjadi jalur aplikasi runtime.
+- Kartu baru dibuat dengan `balance_rp = 0`.
+- Tidak ada seeder atau proses operasional untuk mengkredit saldo kartu.
+- `wallet_transactions` hanya memuat `CHARGE_PAYMENT`; `TOPUP` dan `REFUND` tidak aktif.
 
 ---
 
@@ -1198,7 +1197,7 @@ Card Service memenuhi PRD ini apabila:
 
 | Artefak | Tindakan |
 |---|---|
-| General & Engineering PRD | Mengacu pada FR-CARD-01..04, money integer, satu database `cazka`, no top-up, seed manual, service logical ownership, Spring Cloud Config, Logback. |
+| General & Engineering PRD | Mengacu pada FR-CARD-01..04, money integer, satu database `cazka`, no top-up, saldo awal `0`, service logical ownership, Spring Cloud Config, Logback. |
 | API Schema | Pertahankan API-CRD-01/02 dan INT-CRD-01/02; ubah semua field uang menjadi integer; selesaikan `initialBalance`; pastikan API-CRD-03 dihapus/nonaktif. |
 | ERD | Pertahankan `cards` dan `wallet_transactions`; semua uang integer Rupiah; logical reference sessionId; review partial unique index satu successful charge per session dan card status audit. |
 | Enum Catalog | `CardStatus`: ACTIVE/BLOCKED; active `WalletTrxType`: CHARGE_PAYMENT saja; `WalletTrxStatus`: SUCCESS/FAILED_INSUFFICIENT_BALANCE; TOPUP/REFUND tidak aktif. |
